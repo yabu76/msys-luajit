@@ -1,0 +1,76 @@
+# Maintainer:
+# BasePackageMaintainer: Martell Malone <martellmalone@gmail.com>
+
+_realname=luajit
+pkgbase=${_realname}
+pkgname="${_realname}"
+# LuaJIT has abandoned versioned releases and now advises using git HEAD
+# https://github.com/LuaJIT/LuaJIT/issues/665#issuecomment-784452583
+_commit="1edc3e52b67eaf6ce5f809be8e17d6862594b8bc"
+_basever=2.1
+pkgver=2.1.1785763465
+pkgrel=1
+pkgdesc="Just-in-time compiler and drop-in replacement for Lua 5.1"
+arch=('x86_64')
+url="https://luajit.org/"
+msys2_repository_url='https://repo.or.cz/w/luajit-2.0.git'
+msys2_references=(
+  "cpe: cpe:/a:luajit:luajit"
+)
+license=('spdx:MIT')
+makedepends=('make' 'gcc' 'git')
+source=("${_realname}"::"git+https://luajit.org/git/luajit.git#commit=${_commit}"
+        000-luajit-msys.patch
+        002-fix-pkg-config-file.patch)
+sha256sums=('555d6dc3382759243f4aa426c09d6facc64bdb6331d565c492b8308fa4e9e61e'
+            '0207af20d56d6d79f870ed2d544646742ff353fa232231249ebd69b49ea9a991'
+            '4df486e82b0bbeead01dcf6001e90c51477a3a8ac18611d60d7067f2c7013428')
+
+pkgver() {
+  cd "${_realname}"
+
+  # The patch version is the timestamp of the above git commit, obtain via `git show -s --format=%ct`
+  echo "$_basever.$(git show -s --format=%ct)"
+}
+
+prepare() {
+  cd "${_realname}"
+  git apply "${srcdir}"/000-luajit-msys.patch
+  git apply "${srcdir}"/002-fix-pkg-config-file.patch
+  sed -i "s|export PREFIX= /usr/local|export PREFIX="/usr"|g" "${srcdir}"/${_realname}/Makefile
+  sed -i "s|^TARGET_DLLNAME= lua.*\.dll|TARGET_DLLNAME= msys-luajit-\$\(ABIVER\).dll|" "${srcdir}"/${_realname}/src/Makefile
+}
+
+build() {
+  cd "${_realname}"
+
+  XCFLAGS=-DLUAJIT_ENABLE_GC64
+  if [[ "${CARCH}" == "i686" ]]; then
+    # https://github.com/msys2/MINGW-packages/issues/17042
+    XCFLAGS+=" -DLUAJIT_NO_UNWIND"
+  fi
+
+  msg "Build static version"
+  make amalg BUILDMODE=static XCFLAGS="${XCFLAGS}"
+
+  msg "Build dynamic version"
+  make XCFLAGS="${XCFLAGS}"
+}
+
+package() {
+  cd "${_realname}"
+  make DESTDIR="${pkgdir}" install
+
+  touch "${pkgdir}/usr/lib/lua/5.1/0000_This_Directory_Is_For_Msys_Luajit" || exit 1
+  install -v -Dm644 "${srcdir}/${_realname}/src/msys-luajit-5.1.dll" "${pkgdir}/usr/bin/msys-luajit-5.1.dll" || exit 1
+  install -v -Dm644 "${srcdir}/${_realname}/src/luajit.exe" "${pkgdir}/usr/bin/luajit.exe" || exit 1
+  install -v -Dm644 "${srcdir}/${_realname}/src/libluajit-5.1.dll.a" "${pkgdir}/usr/lib/libluajit-5.1.dll.a" || exit 1
+
+  install -v -Dm644 "${srcdir}/${_realname}/src/libluajit.a" "${pkgdir}/usr/lib/lua/5.1/libluajit.a" || exit 1
+  ln "${pkgdir}/usr/lib/libluajit-5.1.dll.a" "${pkgdir}/usr/lib/lua/5.1/libluajit.dll.a" || exit 1
+
+  ln "${pkgdir}/usr/lib/lua/5.1/libluajit.a" "${pkgdir}/usr/lib/lua/5.1/liblua.a" || exit 1
+  ln "${pkgdir}/usr/lib/lua/5.1/libluajit.dll.a" "${pkgdir}/usr/lib/lua/5.1/liblua.dll.a" || exit 1
+
+  install -Dm644 "etc/luajit.pc" "${pkgdir}/lib/pkgconfig/luajit.pc" || exit 1
+}

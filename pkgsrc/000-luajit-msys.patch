@@ -1,0 +1,37 @@
+diff -Naur luajit/src/luaconf.h luajit-msys-patched/src/luaconf.h
+--- luajit/src/luaconf.h	2026-08-15 13:32:45.296701500 +0900
++++ luajit-msys-patched/src/luaconf.h	2026-08-15 14:30:50.348539600 +0900
+@@ -42,7 +42,11 @@
+ #define LUA_RLDIR	LUA_ROOT "/share" LUA_LUADIR
+ #define LUA_RCDIR	LUA_ROOT "/" LUA_MULTILIB LUA_LUADIR
+ #define LUA_RLPATH	";" LUA_RLDIR "?.lua;" LUA_RLDIR "?/init.lua"
++#if defined(__MSYS__) || defined(__CYGWIN__)
++#define LUA_RCPATH	";" LUA_RCDIR "?.dll"
++#else
+ #define LUA_RCPATH	";" LUA_RCDIR "?.so"
++#endif
+ #else
+ #define LUA_JROOT	LUA_LROOT
+ #define LUA_RLPATH
+@@ -57,12 +61,21 @@
+ #define LUA_LLDIR	LUA_LROOT "/share" LUA_LUADIR
+ #define LUA_LCDIR	LUA_LROOT "/" LUA_LMULTILIB LUA_LUADIR
+ #define LUA_LLPATH	";" LUA_LLDIR "?.lua;" LUA_LLDIR "?/init.lua"
++#if defined(__MSYS__) || defined(__CYGWIN__)
++#define LUA_LCPATH1	";" LUA_LCDIR "?.dll"
++#define LUA_LCPATH2	";" LUA_LCDIR "loadall.dll"
++#else
+ #define LUA_LCPATH1	";" LUA_LCDIR "?.so"
+ #define LUA_LCPATH2	";" LUA_LCDIR "loadall.so"
++#endif
+ 
+ #define LUA_PATH_DEFAULT	"./?.lua" LUA_JPATH LUA_LLPATH LUA_RLPATH
++#if defined(__MSYS__) || defined(__CYGWIN__)
++#define LUA_CPATH_DEFAULT	"./?.dll" LUA_LCPATH1 LUA_RCPATH LUA_LCPATH2
++#else
+ #define LUA_CPATH_DEFAULT	"./?.so" LUA_LCPATH1 LUA_RCPATH LUA_LCPATH2
+ #endif
++#endif
+ 
+ /* Environment variable names for path overrides and initialization code. */
+ #define LUA_PATH	"LUA_PATH"
